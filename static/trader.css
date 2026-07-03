@@ -1,0 +1,170 @@
+:root {
+  --bg:       #0f0f0f;
+  --bg2:      #1a1a1a;
+  --bg3:      #242424;
+  --fg:       #e0e0e0;
+  --fg-dim:   #707070;
+  --green:    #00c878;
+  --red:      #ff4d4d;
+  --yellow:   #f5c842;
+  --blue:     #4da6ff;
+  --white:    #ffffff;
+  --signal:   #1a3a1a;
+  --font:     'Consolas', 'Courier New', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 13px;
+  min-height: 100vh;
+}
+
+/* ---------- layout ---------- */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px 8px;
+  border-bottom: 1px solid var(--bg3);
+}
+.header-title { font-size: 15px; font-weight: bold; color: var(--white); letter-spacing: 2px; }
+.header-meta  { color: var(--fg-dim); font-size: 12px; }
+
+.portfolio {
+  display: flex;
+  gap: 0;
+  background: var(--bg2);
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--bg3);
+}
+.port-item { padding: 0 20px 0 0; }
+.port-item .label { font-size: 11px; color: var(--fg-dim); margin-bottom: 2px; }
+.port-item .value { font-size: 15px; font-weight: bold; color: var(--white); }
+
+.section { padding: 12px 16px 0; }
+.section-title {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--fg-dim);
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+
+.collapse-toggle { cursor: pointer; user-select: none; }
+.collapse-arrow {
+  display: inline-block;
+  width: 10px;
+  transition: transform 0.15s ease;
+}
+.collapsible.collapsed .collapse-arrow { transform: rotate(-90deg); }
+.collapsible.collapsed .collapse-body { display: none; }
+.collapsible.collapsed .section-title { margin-bottom: 0; }
+.collapsible.collapsed { padding-bottom: 12px; }
+
+hr { border: none; border-top: 1px solid var(--bg3); margin: 12px 16px; }
+
+/* ---------- tables ---------- */
+table {
+  width: auto;
+  max-width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+thead th {
+  background: var(--bg3);
+  color: var(--fg-dim);
+  text-align: right;
+  padding: 4px 8px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+thead th:first-child { text-align: left; }
+tbody td {
+  padding: 4px 8px;
+  text-align: right;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--bg);
+  white-space: nowrap;
+}
+tbody td:first-child { text-align: left; color: var(--white); }
+tbody tr.signal-row td { background: var(--signal); }
+
+/* ---------- horizontally scrollable tables with a pinned first column ---------- */
+.table-scroll { overflow-x: auto; }
+.sticky-first-col th:first-child,
+.sticky-first-col td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.4);
+}
+.sticky-first-col thead th:first-child { z-index: 2; }
+
+/* ---------- editable config cells ---------- */
+td input.cfg-input {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--fg-dim);
+  color: var(--yellow);
+  font-family: var(--font);
+  font-size: 12px;
+  width: 60px;
+  text-align: right;
+  outline: none;
+}
+td input.cfg-input:focus { border-bottom-color: var(--blue); }
+
+/* ---------- colors ---------- */
+.green  { color: var(--green) !important; }
+.red    { color: var(--red) !important; }
+.yellow { color: var(--yellow) !important; }
+.blue   { color: var(--blue) !important; }
+.dim    { color: var(--fg-dim) !important; }
+
+/* ---------- weekly high/low markers ---------- */
+.week-hi, .week-hi-demo { text-decoration: underline; text-decoration-color: var(--green); text-decoration-thickness: 2px; font-weight: bold; }
+.week-lo, .week-lo-demo { text-decoration: underline; text-decoration-color: var(--red);   text-decoration-thickness: 2px; font-weight: bold; }
+
+/* ---------- open trade ---------- */
+#open-section { display: none; }
+
+/* ---------- closed trades ---------- */
+#closed-tbody tr:nth-child(even) td { background: var(--bg3); }
+
+/* ---------- error bar ---------- */
+#error-bar {
+  display: none;
+  background: #3a0a0a;
+  color: var(--red);
+  padding: 6px 16px;
+  font-size: 12px;
+}
+
+.dist-tab {
+  cursor: pointer;
+  color: var(--fg-dim);
+  letter-spacing: 0.05em;
+}
+.dist-tab.active {
+  color: var(--yellow);
+}
+.dist-tab:hover {
+  color: var(--fg);
+}
+
+#dist-table th, #dist-table td {
+  text-align: left;
+  padding: 1px 6px;
+}
+#dist-table tr:hover { background: var(--bg2); }
+
+/* ---------- basis oscillator ---------- */
+#osc-wrap {
+  position: relative;
+  height: 180px;
+}
+#osc-chart { width: 100%; height: 100%; }

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "trade-server",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["trade_server.py"],
+      "port": 5050
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "AVAX": {
+    "entry": -0.7,
+    "take_profit": -0.25,
+    "enabled": false
+  },
+  "ADA": {
+    "entry": -0.9,
+    "take_profit": -0.488,
+    "enabled": false
+  },
+  "BCH": {
+    "entry": -0.7,
+    "take_profit": -0.15,
+    "enabled": false
+  },
+  "LTC": {
+    "entry": -1.0,
+    "take_profit": -0.25,
+    "enabled": false
+  },
+  "DOT": {
+    "entry": -0.7,
+    "take_profit": -0.15,
+    "enabled": false
+  }
+}

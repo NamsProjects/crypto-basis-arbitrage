@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paper Trader</title>
+  <link rel="stylesheet" href="/static/trader.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+
+<div class="header">
+  <span class="header-title">PAPER TRADER</span>
+  <span class="header-meta">
+    <span id="market-status" class="dim">Market: —</span>&nbsp;&nbsp;<span id="countdown"></span>&nbsp;&nbsp;Last poll: <span id="last-poll">—</span>
+  </span>
+</div>
+
+<div id="error-bar"></div>
+
+<div class="portfolio">
+  <div class="port-item"><div class="label">Capital</div><div class="value" id="p-capital">—</div></div>
+  <div class="port-item"><div class="label">Total P&amp;L</div><div class="value" id="p-pnl">—</div></div>
+  <div class="port-item"><div class="label">Return</div><div class="value" id="p-ret">—</div></div>
+  <div class="port-item"><div class="label">Trades</div><div class="value" id="p-trades">—</div></div>
+  <div class="port-item"><div class="label">Open</div><div class="value" id="p-open">—</div></div>
+  <div class="port-item"><div class="label">Pending</div><div class="value" id="p-pending">—</div></div>
+</div>
+
+<hr>
+
+<!-- Open trade -->
+<div id="open-section" class="section">
+  <div class="section-title">OPEN TRADE</div>
+  <table id="open-table">
+    <thead>
+      <tr>
+        <th>Asset</th>
+        <th>Contracts</th>
+        <th>Spot Entry</th>
+        <th>Fut Entry</th>
+        <th>Spot Now</th>
+        <th>Fut Now</th>
+        <th>Unrealized P&amp;L</th>
+        <th>Entry Basis</th>
+        <th>Exit Basis</th>
+        <th>Entry Time</th>
+      </tr>
+    </thead>
+    <tbody id="open-tbody"></tbody>
+  </table>
+  <hr>
+</div>
+
+<!-- Live spreads + Trade settings (unified) -->
+<div class="section">
+  <div class="section-title">LIVE SPREADS &amp; TRADE SETTINGS</div>
+  <table id="spreads-table">
+    <thead>
+      <tr>
+        <th>Asset</th>
+        <th>Spot Ask</th>
+        <th>Spot Bid</th>
+        <th>Fut Bid</th>
+        <th>Fut Ask</th>
+        <th>Entry Basis</th>
+        <th>Exit Basis</th>
+        <th>Status</th>
+        <th>Contract</th>
+        <th>Entry (%)</th>
+        <th>Conv. (%)</th>
+        <th>Cycle High (%)</th>
+        <th>Cycle Low (%)</th>
+      </tr>
+    </thead>
+    <tbody id="spreads-tbody"></tbody>
+  </table>
+</div>
+
+<div class="section">
+  <div class="section-title">FEES</div>
+  <table id="fees-table" style="max-width:400px">
+    <thead>
+      <tr><th>Leg</th><th>Maker (%)</th><th>Taker (%)</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Futures</td>
+        <td><input class="cfg-input fee-input" id="fee-fut-maker" data-key="fut_maker" value="0.10"></td>
+        <td><input class="cfg-input fee-input" id="fee-fut-taker" data-key="fut_taker" value="0.10"></td>
+      </tr>
+      <tr>
+        <td>Spot</td>
+        <td><input class="cfg-input fee-input" id="fee-spot-maker" data-key="spot_maker" value="0.00"></td>
+        <td><input class="cfg-input fee-input" id="fee-spot-taker" data-key="spot_taker" value="0.00"></td>
+      </tr>
+      <tr>
+        <td class="dim">Round-trip total</td>
+        <td colspan="2" style="text-align:right"><span id="fee-total" class="yellow">0.20%</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<hr>
+
+<!-- Basis spread oscillator chart -->
+<div class="section collapsible" data-collapse-key="osc">
+  <div class="section-title collapse-toggle"><span class="collapse-arrow">&#9660;</span> BASIS SPREAD OSCILLATOR
+    <span id="osc-side-tabs" style="margin-left:16px;font-size:11px;font-weight:normal"></span>
+    <span id="osc-meta" style="font-size:11px;font-weight:normal;margin-left:12px;color:var(--fg-dim)"></span>
+  </div>
+  <div class="collapse-body">
+    <div id="osc-wrap">
+      <canvas id="osc-chart"></canvas>
+      <div id="osc-placeholder" class="dim" style="padding:24px 0;text-align:center">Waiting for data…</div>
+    </div>
+  </div>
+</div>
+
+<hr>
+
+<!-- Peak + 7-day basis history (merged) -->
+<div class="section collapsible" data-collapse-key="peaks">
+  <div class="section-title collapse-toggle"><span class="collapse-arrow">&#9660;</span> PEAK &amp; 7-DAY BASIS HISTORY
+    <span id="peaks-side-tabs" style="margin-left:16px;font-size:11px;font-weight:normal"></span>
+  </div>
+  <div class="collapse-body">
+    <div class="table-scroll">
+      <table id="peaks-table" class="sticky-first-col">
+        <thead>
+          <tr id="peaks-thead-row">
+            <th>Asset</th>
+            <th>Daily Peak</th>
+            <th>All-time Peak</th>
+            <th>Cycles</th>
+          </tr>
+        </thead>
+        <tbody id="peaks-tbody"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:8px;font-size:11px" class="dim">
+      <span class="week-hi-demo">underline</span> = week high &nbsp;&nbsp;
+      <span class="week-lo-demo">underline</span> = week low
+    </div>
+  </div>
+</div>
+
+<!-- Distribution histogram -->
+<div class="section collapsible" data-collapse-key="dist">
+  <div class="section-title collapse-toggle"><span class="collapse-arrow">&#9660;</span> BASIS DISTRIBUTION
+    <span id="dist-side-tabs" style="margin-left:16px;font-size:11px;font-weight:normal"></span>
+    <span id="dist-tabs" style="margin-left:16px;font-size:11px;font-weight:normal"></span>
+    <span style="margin-left:16px;font-size:11px;font-weight:normal">
+      <span class="dim">bucket:</span> <span id="dist-steps"></span>
+    </span>
+  </div>
+  <div class="collapse-body">
+    <div id="dist-grid"></div>
+  </div>
+</div>
+
+<hr>
+
+<!-- Closed trades -->
+<div class="section">
+  <div class="section-title">CLOSED TRADES</div>
+  <table id="closed-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Asset</th>
+        <th>Entry Time</th>
+        <th>Entry %</th>
+        <th>Exit %</th>
+        <th>Net %</th>
+        <th>P&amp;L</th>
+        <th>Days</th>
+        <th>Reason</th>
+      </tr>
+    </thead>
+    <tbody id="closed-tbody"></tbody>
+  </table>
+  <div id="no-trades" style="padding:12px 0; color:var(--fg-dim);">No closed trades yet.</div>
+</div>
+
+<div style="height:32px"></div>
+
+<script src="/static/trader.js"></script>
+</body>
+</html>

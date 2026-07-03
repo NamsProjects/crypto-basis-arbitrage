@@ -1,0 +1,62 @@
+{
+  "BTC": {
+    "entry": 0.7,
+    "exit": 0.45,
+    "cycle_high": 0.75,
+    "cycle_low": 0.5
+  },
+  "ETH": {
+    "entry": 0.7,
+    "exit": 0.35,
+    "cycle_high": 0.35,
+    "cycle_low": -0.05
+  },
+  "AVAX": {
+    "entry": 0.7,
+    "exit": 0.46,
+    "cycle_high": 0.44,
+    "cycle_low": 0.025
+  },
+  "ADA": {
+    "entry": 0.4,
+    "exit": 0.1,
+    "cycle_high": 0.4,
+    "cycle_low": 0.08
+  },
+  "BCH": {
+    "entry": 0.6,
+    "exit": 0.2,
+    "cycle_high": 0.6,
+    "cycle_low": 0.2
+  },
+  "LTC": {
+    "entry": 0.7,
+    "exit": 0.15,
+    "cycle_high": 0.35,
+    "cycle_low": -0.05
+  },
+  "DOT": {
+    "entry": 0.6,
+    "exit": 0.15,
+    "cycle_high": 0.6,
+    "cycle_low": 0.2
+  },
+  "SOL": {
+    "entry": 0.6,
+    "exit": 0.3,
+    "cycle_low": 0.32,
+    "cycle_high": 0.62
+  },
+  "XRP": {
+    "entry": 1.5,
+    "exit": 0.583,
+    "cycle_high": 0.7,
+    "cycle_low": 0.45
+  },
+  "DOGE": {
+    "entry": 0.5,
+    "exit": 0.2,
+    "cycle_high": 0.6,
+    "cycle_low": 0.35
+  }
+}

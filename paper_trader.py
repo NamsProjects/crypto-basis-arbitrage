@@ -5,7 +5,9 @@ Simulates the full execution algorithm:
   - Entry: both legs as limit orders, simultaneous, 60s fill window
   - Fill logic: limit fills if price is still at or better than submitted price on next poll
   - Cancel-other-on-fail: if one leg misses, both are cancelled
-  - Exit: same limit discipline at convergence (basis <= EXIT_THRESHOLD)
+  - Exit: marketable limit orders at convergence (basis <= EXIT_THRESHOLD) —
+    submitted at the touch (sell at bid / buy back at ask), so they fill
+    immediately at the submitted prices, as taker orders do on Coinbase
   - One trade at a time; skips new signals while a trade is open
   - Persists state to paper_trades.json so you can stop/restart
 
@@ -250,77 +252,68 @@ def handle_poll(state: dict, prices: dict[str, dict], margin_rates: dict[str, fl
         return state
 
     # --- Case 2: pending exit ---
+    # Exit orders are submitted at the touch (sell spot at the bid, buy
+    # futures back at the ask), so both legs are marketable and execute
+    # immediately as taker orders on the exchange. Fill them at the
+    # submitted prices — re-checking against a later snapshot invented
+    # legging risk no real taker order has, and flapped forever whenever
+    # the books oscillated one tick around the threshold.
     if state["pending_exit"]:
         px    = state["pending_exit"]
         asset = px["asset"]
-        p     = prices.get(asset)
+        trade = state["open_trade"]
 
-        if p is None or p["spot"].get("error") or p["fut"].get("error"):
-            log(f"  [PENDING EXIT {asset}] Price fetch error — holding exit order open")
+        if trade is None:  # orphaned pending_exit — nothing to close
+            state["pending_exit"] = None
             return state
 
-        spot_bid = p["spot"]["bid"]
-        fut_ask  = p["fut"]["ask"]
+        exit_basis   = round(compute_basis(px["fut_limit"], px["spot_limit"]), 3)
+        gross_profit = trade["entry_basis"] - exit_basis
+        net_profit   = gross_profit - fees_round_trip
+        # entry_basis/exit_basis are % of spot notional, so convert to
+        # dollars using notional (capital at risk), not capital_used
+        # (notional + margin + buffer — margin/buffer are parked cash,
+        # not exposed to the basis move and must not scale the P&L).
+        # entry_basis is a % of entry spot price; exit_basis is a % of
+        # exit spot price. notional = contracts*spot_entry, so exit_basis
+        # must be rescaled by spot_exit/spot_entry before combining with
+        # entry_basis, or spot moving between entry and exit silently
+        # skews the dollar P&L. Derivation: $P&L = N*[(F0-S0)-(F1-S1)]
+        #   = notional/100 * (entry_basis - exit_basis*spot_exit/spot_entry).
+        # Trades opened before the contracts/notional schema lack those
+        # fields — derive them the same way api_state does for display.
+        contracts  = trade.get("contracts", 1)
+        spot_entry = trade.get("spot_entry") or trade.get("spot_limit")
+        notional   = trade.get("notional") or spot_entry * contracts * trade.get("contract_size", 1)
+        spot_scale = px["spot_limit"] / spot_entry
+        pnl_usd = (trade["entry_basis"] - exit_basis * spot_scale) / 100 * notional \
+                  - fees_round_trip / 100 * notional
 
-        spot_filled = check_fill_sell(spot_bid, px["spot_limit"])
-        fut_filled  = check_fill_buy(fut_ask,   px["fut_limit"])
+        closed = {
+            **trade,
+            "contracts":    contracts,
+            "notional":     notional,
+            "exit_ts":      now_ts,
+            "spot_exit":    px["spot_limit"],
+            "fut_exit":     px["fut_limit"],
+            "exit_basis":   exit_basis,
+            "exit_reason":  px["reason"],
+            "gross_profit": round(gross_profit, 3),
+            "net_profit":   round(net_profit, 3),
+            "pnl_usd":      round(pnl_usd, 2),
+            "days_held":    round((datetime.fromisoformat(now_ts) -
+                                   datetime.fromisoformat(trade["entry_ts"])
+                                   ).total_seconds() / 86400, 2),
+        }
+        state["closed_trades"].append(closed)
+        state["capital"]      += trade["capital_used"] + pnl_usd
+        state["open_trade"]    = None
+        state["pending_exit"]  = None
 
-        elapsed = (datetime.fromisoformat(now_ts) -
-                   datetime.fromisoformat(px["submitted_ts"])).total_seconds()
-
-        if spot_filled and fut_filled:
-            trade = state["open_trade"]
-            exit_basis   = round(compute_basis(px["fut_limit"], px["spot_limit"]), 3)
-            gross_profit = trade["entry_basis"] - exit_basis
-            net_profit   = gross_profit - fees_round_trip
-            # entry_basis/exit_basis are % of spot notional, so convert to
-            # dollars using notional (capital at risk), not capital_used
-            # (notional + margin + buffer — margin/buffer are parked cash,
-            # not exposed to the basis move and must not scale the P&L).
-            # entry_basis is a % of entry spot price; exit_basis is a % of
-            # exit spot price. notional = contracts*spot_entry, so exit_basis
-            # must be rescaled by spot_exit/spot_entry before combining with
-            # entry_basis, or spot moving between entry and exit silently
-            # skews the dollar P&L. Derivation: $P&L = N*[(F0-S0)-(F1-S1)]
-            #   = notional/100 * (entry_basis - exit_basis*spot_exit/spot_entry).
-            spot_scale = px["spot_limit"] / trade["spot_entry"]
-            pnl_usd = (trade["entry_basis"] - exit_basis * spot_scale) / 100 * trade["notional"] \
-                      - fees_round_trip / 100 * trade["notional"]
-
-            closed = {
-                **trade,
-                "exit_ts":      now_ts,
-                "spot_exit":    px["spot_limit"],
-                "fut_exit":     px["fut_limit"],
-                "exit_basis":   exit_basis,
-                "exit_reason":  px["reason"],
-                "gross_profit": round(gross_profit, 3),
-                "net_profit":   round(net_profit, 3),
-                "pnl_usd":      round(pnl_usd, 2),
-                "days_held":    round((datetime.fromisoformat(now_ts) -
-                                       datetime.fromisoformat(trade["entry_ts"])
-                                       ).total_seconds() / 86400, 2),
-            }
-            state["closed_trades"].append(closed)
-            state["capital"]      += trade["capital_used"] + pnl_usd
-            state["open_trade"]    = None
-            state["pending_exit"]  = None
-
-            log(f"  [EXIT FILLED] {asset} — spot @ {px['spot_limit']:.4f}, "
-                f"fut @ {px['fut_limit']:.4f}")
-            log(f"  [CLOSED] {asset} — entry {trade['entry_basis']:.3f}% -> exit {exit_basis:.3f}% | "
-                f"net {net_profit:.3f}% | P&L ${pnl_usd:+.2f} | capital now ${state['capital']:.2f}")
-
-        elif elapsed > FILL_WINDOW:
-            leg = "spot" if not spot_filled else "futures"
-            log(f"  [EXIT CANCEL] {asset} — {leg} leg did not fill within {FILL_WINDOW}s. "
-                f"Will retry next poll.")
-            state["pending_exit"] = None  # retry next poll
-
-        else:
-            log(f"  [PENDING EXIT {asset}] {elapsed:.0f}s — "
-                f"spot fill={spot_filled} (bid {spot_bid:.4f} vs limit {px['spot_limit']:.4f}), "
-                f"fut fill={fut_filled} (ask {fut_ask:.4f} vs limit {px['fut_limit']:.4f})")
+        log(f"  [EXIT FILLED] {asset} — spot @ {px['spot_limit']:.4f}, "
+            f"fut @ {px['fut_limit']:.4f}")
+        log(f"  [CLOSED] {asset} — entry {trade['entry_basis']:.3f}% -> exit {exit_basis:.3f}% | "
+            f"net {net_profit:.3f}% | P&L ${pnl_usd:+.2f} | capital now ${state['capital']:.2f}")
 
         return state
 

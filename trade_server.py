@@ -163,13 +163,13 @@ def _poll_loop():
                 state     = _app_state["state"]
                 trade_cfg = _app_state["trade_cfg"]
                 peaks     = _app_state["peaks"]
-                # Both legs execute as maker/limit orders on entry AND exit
-                # (see paper_trader.py docstring), so round-trip cost is
-                # 2x(fut_maker + spot_maker) — NOT the sum of all four fee
-                # fields, which would wrongly include taker fees this
-                # strategy never pays.
+                # Every leg crosses the spread (entry: buy spot at ask, sell
+                # futures at bid; exit: sell spot at bid, buy futures at ask),
+                # so all four executions are taker fills — round-trip cost is
+                # 2x(fut_taker + spot_taker). Maker fees would only apply to
+                # resting orders this strategy never posts.
                 fc = _app_state["fee_cfg"]
-                fees_round_trip = 2 * (fc.get("fut_maker", 0) + fc.get("spot_maker", 0))
+                fees_round_trip = 2 * (fc.get("fut_taker", 0) + fc.get("spot_taker", 0))
 
                 state = handle_poll(state, prices, margin_rates, trade_cfg,
                                     fees_round_trip=fees_round_trip)
@@ -264,8 +264,8 @@ def api_state():
     total_pnl = sum(t["pnl_usd"] for t in closed)
     initial  = s.get("initial_capital", STARTING_CAPITAL)
 
-    # See _poll_loop for why this is 2x(fut_maker + spot_maker), not sum(fee_cfg.values()).
-    fees_round_trip = 2 * (fee_cfg.get("fut_maker", 0) + fee_cfg.get("spot_maker", 0))
+    # See _poll_loop for why this is 2x(fut_taker + spot_taker), not sum(fee_cfg.values()).
+    fees_round_trip = 2 * (fee_cfg.get("fut_taker", 0) + fee_cfg.get("spot_taker", 0))
 
     spreads = {}
     for asset, (spot_id, fut_id, cs) in targets_snapshot().items():
